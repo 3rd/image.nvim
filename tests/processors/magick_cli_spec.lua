@@ -71,6 +71,7 @@ describe("magick cli processor transform", function()
     assert.are.same("magick", spawned.command)
     assert.are.same({
       "image.gif[0]",
+      "-auto-orient",
       "-scale",
       "20x10",
       "-crop",

@@ -212,7 +212,7 @@ local build_transform_args = function(path, request, output_path)
   local source_path = path
   if (request.source_format or ""):lower() == "gif" then source_path = source_path .. "[0]" end
 
-  local args = { source_path }
+  local args = { source_path, "-auto-orient" }
   if request.target_width and request.target_height then
     args[#args + 1] = "-scale"
     args[#args + 1] = string.format("%dx%d", request.target_width, request.target_height)

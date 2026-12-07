@@ -154,8 +154,31 @@ handlers.png = function(file)
   return { width = width, height = height }
 end
 
+-- EXIF orientation (tag 0x0112) from the data of an APP1 segment
+local function read_exif_orientation(data)
+  if not data or data:sub(1, 6) ~= "Exif\0\0" then return nil end
+  local byte_order = data:sub(7, 8)
+  if byte_order ~= "MM" and byte_order ~= "II" then return nil end
+
+  -- offsets are relative to the TIFF header, which starts at byte 7
+  local read_int = function(offset, length)
+    return bytes_to_int({ data:byte(7 + offset, 6 + offset + length) }, 0, length, byte_order == "MM")
+  end
+
+  local ifd = read_int(4, 4)
+  local count = ifd and read_int(ifd, 2)
+  if not count then return nil end
+
+  for i = 0, count - 1 do
+    local entry = ifd + 2 + i * 12
+    if read_int(entry, 2) == 0x0112 then return read_int(entry + 8, 2) end
+  end
+  return nil
+end
+
 handlers.jpeg = function(file)
   file:seek("set", 2) -- Skip JPEG header marker
+  local orientation = nil
 
   while true do
     local marker = read_bytes(file, 2)
@@ -184,6 +207,10 @@ handlers.jpeg = function(file)
       local width = dims[3] * 256 + dims[4]
 
       if width == 0 or height == 0 then return nil end
+      -- orientations 5-8 rotate the image by 90 degrees
+      if orientation and orientation >= 5 and orientation <= 8 then
+        width, height = height, width
+      end
       return { width = width, height = height }
     end
 
@@ -193,7 +220,10 @@ handlers.jpeg = function(file)
     local skip_length = bytes_to_int(length, 0, 2, true)
     if not skip_length then break end
 
-    if
+    if marker[1] == 0xFF and marker[2] == 0xE1 and skip_length > 2 then
+      -- APP1 (EXIF) comes before the frame header
+      orientation = read_exif_orientation(file:read(skip_length - 2)) or orientation
+    elseif
       not pcall(function()
         file:seek("cur", skip_length - 2) -- -2 because we already read the length bytes
       end)
