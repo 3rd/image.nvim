@@ -49,6 +49,11 @@ describe("dimensions", function()
       name = "JPEG (lowercase)",
     },
     {
+      file = "tests/test_data/16x32_exif_rotated.jpg",
+      expected = { width = 16, height = 32 },
+      name = "JPEG (EXIF orientation)",
+    },
+    {
       file = "tests/test_data/512x512.png",
       expected = { width = 512, height = 512 },
       name = "PNG (large)",
