@@ -9,11 +9,19 @@ if is_tmux then
   if ok and (result:sub(-3) == "on\n" or result:sub(-4) == "all\n") then has_passthrough = true end
 end
 
+-- system() includes stderr, so a failed query can look like a session name or tty.
+local query = function(args)
+  local ok, result = pcall(vim.fn.system, args)
+  if not ok or vim.v.shell_error ~= 0 then return nil end
+  result = vim.fn.trim(result)
+  if result == "" then return nil end
+  return result
+end
+
 local create_dm_getter = function(name)
   return function()
     if not is_tmux then return nil end
-    local result = vim.fn.system({ "tmux", "display-message", "-p", "#{" .. name .. "}" })
-    return vim.fn.trim(result)
+    return query({ "tmux", "display-message", "-p", "#{" .. name .. "}" })
   end
 end
 
@@ -48,35 +56,35 @@ local get_current_session = create_dm_getter("client_session")
 
 local create_dm_window_getter = function(name)
   return function()
-    if not is_tmux then return nil end
-    local result = vim.fn.system({
+    local session = get_current_session()
+    if not session then return nil end
+    return query({
       "tmux",
       "list-windows",
       "-t",
-      get_current_session(),
+      session,
       "-F",
       "#{" .. name .. "}",
       "-f",
       "#{window_active}",
     })
-    return vim.fn.trim(result)
   end
 end
 
 local create_dm_pane_getter = function(name)
   return function()
-    if not is_tmux then return nil end
-    local result = vim.fn.system({
+    local session = get_current_session()
+    if not session then return nil end
+    return query({
       "tmux",
       "list-panes",
       "-t",
-      get_current_session(),
+      session,
       "-F",
       "#{" .. name .. "}",
       "-f",
       "#{pane_active}",
     })
-    return vim.fn.trim(result)
   end
 end
 

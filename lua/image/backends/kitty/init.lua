@@ -162,7 +162,11 @@ end
 local get_clear_tty_override = function()
   if not utils.tmux.is_tmux then return nil end
   local current_tmux_tty = utils.tmux.get_pane_tty()
-  if current_tmux_tty == editor_tty then return nil end
+  if not current_tmux_tty or current_tmux_tty == editor_tty then return nil end
+  -- The writer opens the override with "w", which would create or truncate a regular file.
+  if not vim.startswith(current_tmux_tty, "/dev/") then return nil end
+  local stat = vim.uv.fs_stat(current_tmux_tty)
+  if not stat or stat.type ~= "char" then return nil end
   return current_tmux_tty
 end
 
