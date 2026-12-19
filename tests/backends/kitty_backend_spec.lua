@@ -76,6 +76,23 @@ local with_backend = function(callback)
 end
 
 describe("kitty backend", function()
+  it("does not redirect clears to tmux diagnostics or regular files", function()
+    with_backend(function(backend, writes)
+      local tmux = require("image/utils").tmux
+      tmux.is_tmux = true
+      for _, target in ipairs({ "no current target", "/dev/does-not-exist", "/dev/pts/editor", "/dev/tty" }) do
+        tmux.get_pane_tty = function()
+          return target
+        end
+        backend.clear()
+      end
+      assert.is_nil(writes[1].payload.tty)
+      assert.is_nil(writes[2].payload.tty)
+      assert.is_nil(writes[3].payload.tty)
+      assert.equals("/dev/tty", writes[4].payload.tty)
+    end)
+  end)
+
   it("retransmits after shallow clears delete terminal image data", function()
     with_backend(function(backend, writes)
       local image = {
