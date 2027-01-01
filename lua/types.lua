@@ -231,12 +231,10 @@
 ---@field placement_id? string|number
 ---@field quiet? 0|1|2
 ---@field transmit_format? 32|24|100
----@field transmit_medium? "d"|"f"|"t"|"s"
+---@field transmit_medium? "d"
 ---@field transmit_more? 0|1
 ---@field transmit_width? number
 ---@field transmit_height? number
----@field transmit_file_size? number
----@field transmit_file_offset? number
 ---@field transmit_compression? 0|1
 ---@field display_x? number
 ---@field display_y? number
