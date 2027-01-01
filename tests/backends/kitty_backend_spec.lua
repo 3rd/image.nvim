@@ -105,4 +105,50 @@ describe("kitty backend", function()
       assert.are.same(2, transmit_count)
     end)
   end)
+
+  it("always transmits images directly with t=d", function()
+    local original_ssh_client = vim.env.SSH_CLIENT
+    local original_ssh_tty = vim.env.SSH_TTY
+    vim.env.SSH_CLIENT = nil
+    vim.env.SSH_TTY = nil
+
+    local ok, err = pcall(function()
+      with_backend(function(backend, writes)
+        local image = {
+          id = "image-id",
+          internal_id = 10,
+          cropped_path = "image.png",
+          resize_hash = "10-10",
+          crop_hash = nil,
+          is_rendered = false,
+          bounds = {
+            top = 0,
+            right = 100,
+            bottom = 100,
+            left = 0,
+          },
+        }
+
+        backend.render(image, 0, 0, 10, 10)
+
+        local transmit_write = nil
+        for _, write in ipairs(writes) do
+          if write.payload.action == codes.control.action.transmit then
+            transmit_write = write
+            break
+          end
+        end
+
+        assert.is_not_nil(transmit_write)
+        assert.is_equal(codes.control.transmit_medium.direct, transmit_write.payload.transmit_medium)
+        assert.is_equal("/dev/pts/editor", transmit_write.payload.tty)
+        assert.is_equal("image.png", transmit_write.data)
+      end)
+    end)
+
+    vim.env.SSH_CLIENT = original_ssh_client
+    vim.env.SSH_TTY = original_ssh_tty
+
+    if not ok then error(err) end
+  end)
 end)

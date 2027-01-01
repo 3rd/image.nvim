@@ -55,6 +55,10 @@ local write = function(data, tty, escape)
 end
 
 local build_control_payload = function(config)
+  if config.transmit_medium ~= nil and config.transmit_medium ~= codes.control.transmit_medium.direct then
+    error("unsupported kitty transmit medium: " .. tostring(config.transmit_medium))
+  end
+
   local control_payload = ""
 
   for k, v in pairs(config) do
@@ -109,22 +113,21 @@ local write_graphics = function(config, data, direct_chunk_size)
   local control_payload = build_control_payload(config)
 
   if data then
-    if config.transmit_medium == codes.control.transmit_medium.direct then
-      local file = io.open(data, "rb")
-      local ok, result = pcall(function()
-        return file:read("*all")
-      end)
-      local close_ok, close_err = true, nil
-      if file then
-        close_ok, close_err = pcall(function()
-          file:close()
-        end)
-      end
-      if not ok then error(result) end
-      if not close_ok then error(close_err) end
-      data = result
+    if not config.transmit_medium then
+      local direct_param = codes.control.keys.transmit_medium .. "=" .. codes.control.transmit_medium.direct
+      control_payload = control_payload == "" and direct_param or (control_payload .. "," .. direct_param)
     end
-    data = vim.base64.encode(data):gsub("%-", "/")
+    local file, open_err = io.open(data, "rb")
+    if not file then error(open_err or ("failed to open file: " .. tostring(data))) end
+    local ok, result = pcall(function()
+      return file:read("*all")
+    end)
+    local close_ok, close_err = pcall(function()
+      file:close()
+    end)
+    if not ok then error(result) end
+    if not close_ok then error(close_err) end
+    data = vim.base64.encode(result):gsub("%-", "/")
     local chunks = get_chunked(data, direct_chunk_size)
     local m = #chunks > 1 and 1 or 0
     control_payload = control_payload .. ",m=" .. m
@@ -139,7 +142,7 @@ local write_graphics = function(config, data, direct_chunk_size)
     end
   else
     log.debug("control payload", { payload = control_payload })
-    write(graphics_control_sequence(config), config.tty, true)
+    write("\x1b_G" .. control_payload .. "\x1b\\", config.tty, true)
   end
 end
 

@@ -14,8 +14,6 @@ return {
       transmit_more = "m",
       transmit_width = "s",
       transmit_height = "v",
-      transmit_file_size = "S",
-      transmit_file_offset = "O",
       transmit_compression = "o",
       display_x = "x",
       display_y = "y",
@@ -52,9 +50,6 @@ return {
     },
     transmit_medium = {
       direct = "d",
-      file = "f", -- <ESC>_Gf=100,t=f;<encoded /path/to/file.png><ESC>\
-      temporary_file = "t", -- kitty will delete it after reading it
-      shared_memory_object = "s",
     },
     transmit_compress = {
       zlib = "z",

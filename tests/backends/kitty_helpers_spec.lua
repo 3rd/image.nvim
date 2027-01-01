@@ -56,6 +56,12 @@ local with_helpers = function(opts, callback)
 end
 
 describe("kitty helpers", function()
+  it("only exposes direct transmission in codes", function()
+    assert.are.same({ direct = "d" }, codes.control.transmit_medium)
+    assert.is_nil(codes.control.keys.transmit_file_size)
+    assert.is_nil(codes.control.keys.transmit_file_offset)
+  end)
+
   it("closes direct-transmit files after reading", function()
     local handle = {
       closed = false,
@@ -80,7 +86,68 @@ describe("kitty helpers", function()
       }, "image.png")
 
       assert.is_true(handle.closed)
+      assert.is_not_nil(stdout_writes[1]:find("t=d", 1, true))
       assert.is_not_nil(stdout_writes[1]:find("YWJj", 1, true))
+    end)
+  end)
+
+  it("defaults to direct transmission when writing data without transmit_medium", function()
+    local handle = {
+      closed = false,
+      read = function(_, mode)
+        assert.is_equal("*all", mode)
+        return "abc"
+      end,
+      close = function(self)
+        self.closed = true
+      end,
+    }
+
+    with_helpers({
+      open = function(path, mode)
+        assert.is_equal("image.png", path)
+        assert.is_equal("rb", mode)
+        return handle
+      end,
+    }, function(helpers, stdout_writes)
+      helpers.write_graphics({
+        action = codes.control.action.transmit,
+      }, "image.png")
+
+      assert.is_true(handle.closed)
+      assert.is_not_nil(stdout_writes[1]:find("t=d", 1, true))
+      assert.is_not_nil(stdout_writes[1]:find("YWJj", 1, true))
+    end)
+  end)
+
+  it("rejects non-direct transmit mediums", function()
+    local opened = false
+    with_helpers({
+      open = function()
+        opened = true
+        return nil
+      end,
+    }, function(helpers, stdout_writes)
+      for _, medium in ipairs({ "f", "t", "s" }) do
+        local ok, err = pcall(function()
+          helpers.write_graphics({
+            transmit_medium = medium,
+          }, "image.png")
+        end)
+        assert.is_false(ok)
+        assert.is_not_nil(tostring(err):find("unsupported kitty transmit medium: " .. medium, 1, true))
+
+        local at_ok, at_err = pcall(function()
+          helpers.write_graphics_at({
+            transmit_medium = medium,
+          }, 1, 1)
+        end)
+        assert.is_false(at_ok)
+        assert.is_not_nil(tostring(at_err):find("unsupported kitty transmit medium: " .. medium, 1, true))
+      end
+
+      assert.is_false(opened)
+      assert.are.same({}, stdout_writes)
     end)
   end)
 

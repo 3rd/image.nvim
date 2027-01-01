@@ -4,7 +4,6 @@ local log = require("image/utils/logger").within("backend.kitty")
 local utils = require("image/utils")
 
 local editor_tty = utils.term.get_tty()
-local is_SSH = (vim.env.SSH_CLIENT ~= nil) or (vim.env.SSH_TTY ~= nil)
 
 ---@type Backend
 ---@diagnostic disable-next-line: missing-fields
@@ -44,18 +43,14 @@ end
 backend.render = function(image, x, y, width, height)
   local with_virtual_placeholders = backend.state.options.kitty_method == "unicode-placeholders"
 
-  local transmit_medium = codes.control.transmit_medium.file
-
-  if is_SSH then transmit_medium = codes.control.transmit_medium.direct end
-
   -- transmit image
   local transmit = function()
     local transmit_payload = {
       action = codes.control.action.transmit,
       image_id = image.internal_id,
       transmit_format = codes.control.transmit_format.png,
-      transmit_medium = transmit_medium,
-      tty = transmit_medium == codes.control.transmit_medium.direct and editor_tty or nil,
+      transmit_medium = codes.control.transmit_medium.direct,
+      tty = editor_tty,
       display_cursor_policy = codes.control.display_cursor_policy.do_not_move,
       quiet = 2,
     }
