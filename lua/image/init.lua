@@ -383,7 +383,6 @@ api.setup = function(options)
     state.options.editor_only_render_when_focused
     or (state.options.tmux_show_only_in_active_window and utils.tmux.is_tmux)
   then
-    local images_to_restore_on_focus = {}
     local initial_tmux_window_id = utils.tmux.get_window_id()
     local initial_tmux_session = utils.tmux.get_current_session()
 
@@ -402,13 +401,14 @@ api.setup = function(options)
           then
             state.disable_decorator_handling = true
 
-            local images = api.get_images()
-            for _, current_image in ipairs(images) do
+            local awaiting = state.images_awaiting_focus or {}
+            for _, current_image in ipairs(api.get_images()) do
               if current_image.is_rendered then
                 current_image:clear(true)
-                table.insert(images_to_restore_on_focus, current_image)
+                awaiting[current_image.id] = current_image
               end
             end
+            state.images_awaiting_focus = awaiting
           end
         end)
       end,
@@ -425,6 +425,9 @@ api.setup = function(options)
         state.disable_decorator_handling = false
 
         vim.schedule_wrap(function()
+          local awaiting = state.images_awaiting_focus or {}
+          state.images_awaiting_focus = nil
+
           -- force rerender
           local images = api.get_images()
           for _, current_image in ipairs(images) do
@@ -434,11 +437,10 @@ api.setup = function(options)
             end
           end
 
-          -- render images cleared on focus loss
-          for _, current_image in ipairs(images_to_restore_on_focus) do
+          -- render images cleared or held back while unfocused
+          for _, current_image in pairs(awaiting) do
             current_image:render()
           end
-          images_to_restore_on_focus = {}
         end)()
       end,
     })

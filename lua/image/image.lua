@@ -50,6 +50,12 @@ function Image:render(geometry)
 
   if geometry then self.geometry = vim.tbl_deep_extend("force", self.geometry, geometry) end
 
+  -- while the editor is unfocused, hold the render back until focus returns
+  if self.global_state.images_awaiting_focus then
+    self.global_state.images_awaiting_focus[self.id] = self
+    return
+  end
+
   -- don't render if we are in the conmmand-line-window, in this case previously rendered images can
   -- be left in place
   if vim.fn.getcmdwintype() ~= "" then return end
@@ -168,6 +174,7 @@ end
 function Image:clear(shallow)
   log.debug(("clear %s, shallow: %s"):format(self.id, shallow))
   self.pending_transform_key = nil
+  if self.global_state.images_awaiting_focus then self.global_state.images_awaiting_focus[self.id] = nil end
   self.global_state.backend.clear(self.id, shallow or false)
 
   self.rendered_geometry = {
